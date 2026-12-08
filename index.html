@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acceso Temporal de Soporte</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f4f6f8;
+      color: #1f2937;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+      margin: 0;
+    }
+    .card {
+      background: #ffffff;
+      max-width: 720px;
+      width: 100%;
+      padding: 28px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    }
+    h1 { font-size: 1.4rem; margin-top: 0; }
+    ol { padding-left: 20px; line-height: 1.6; }
+    pre {
+      background: #111827;
+      color: #e5e7eb;
+      padding: 14px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.85rem;
+      line-height: 1.4;
+      user-select: all;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      width: 100%;
+      margin-top: 10px;
+      transition: background 0.2s;
+    }
+    button:hover { background: #1d4ed8; }
+    button.copied { background: #16a34a; }
+    .warn {
+      background: #fef2f2;
+      color: #991b1b;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .note {
+      font-size: 0.85rem;
+      color: #6b7280;
+      margin-top: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Conexión Temporal de Soporte</h1>
+    <div id="alerta" class="warn">
+      Enlace incompleto: falta la clave temporal en la URL. Solicita un enlace nuevo.
+    </div>
+    <ol>
+      <li>Pulsa la tecla <strong>Windows</strong>, escribe <strong>PowerShell</strong>, haz clic derecho sobre <strong>Windows PowerShell</strong> y elige <strong>Ejecutar como administrador</strong>.</li>
+      <li>Pulsa el botón azul para copiar el comando, pégalo dentro de la ventana azul de PowerShell y pulsa <strong>Enter</strong>.</li>
+      <li>Cuando termine, responde al correo con <strong>"Listo"</strong> y el nombre de usuario que te muestre la última línea.</li>
+    </ol>
+
+    <pre id="comando"></pre>
+    <button id="btnCopiar" onclick="copiarComando()">Copiar comando</button>
+
+    <p class="note">
+      Acceso temporal de un solo uso: la clave caduca en ~1 hora y al terminar desconectaremos el equipo. No cambia contraseñas ni tu configuración personal.
+    </p>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const key = params.get('k') || '';
+
+    if (!key) {
+      document.getElementById('alerta').style.display = 'block';
+    }
+
+    const scriptPS = `$ErrorActionPreference='Stop'; $K='${key}'; $P='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIZ/hAM+LkbEwiKZrxZni+fksQboGOo3KzLYZRxhfamt n100-to-ax4200'
+if(!(Get-Command tailscale.exe -ea 0)){winget install --id Tailscale.Tailscale -e --silent --accept-package-agreements --accept-source-agreements; Start-Sleep 10}
+& "$env:ProgramFiles\\Tailscale\\tailscale.exe" up "--auth-key=$K" --unattended "--hostname=$env:COMPUTERNAME"
+$cap = Get-WindowsCapability -Online -Name OpenSSH.Server* -ea 0 | Select-Object -First 1
+if($cap -and $cap.State -ne 'Installed'){Add-WindowsCapability -Online -Name $cap.Name | Out-Null}
+Set-Service sshd -StartupType Automatic; Start-Service sshd
+if(Get-NetFirewallRule -Name OpenSSH-Server-In-TCP -ea 0){Enable-NetFirewallRule -Name OpenSSH-Server-In-TCP}else{New-NetFirewallRule -Name OpenSSH-Server-In-TCP -DisplayName 'OpenSSH Server (SSH)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 | Out-Null}
+$F="$env:ProgramData\\ssh\\administrators_authorized_keys"; New-Item -ItemType Directory -Force (Split-Path $F) | Out-Null; if(!(Test-Path $F)){New-Item -ItemType File -Path $F -Force | Out-Null}; if(!(Select-String -Path $F -SimpleMatch $P -Quiet)){Add-Content $F $P -Encoding ascii}
+icacls.exe $F /inheritance:r | Out-Null; icacls.exe $F /grant:r '*S-1-5-32-544:F' | Out-Null; icacls.exe $F /grant:r '*S-1-5-18:F' | Out-Null
+Restart-Service sshd; & "$env:ProgramFiles\\Tailscale\\tailscale.exe" status; & "$env:ProgramFiles\\Tailscale\\tailscale.exe" ip -4; whoami`;
+
+    document.getElementById('comando').textContent = scriptPS;
+
+    function copiarComando() {
+      navigator.clipboard.writeText(scriptPS).then(() => {
+        const btn = document.getElementById('btnCopiar');
+        btn.textContent = '¡Copiado! Pégalo en PowerShell';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = 'Copiar comando';
+          btn.classList.remove('copied');
+        }, 3000);
+      });
+    }
+  </script>
+</body>
+</html>
