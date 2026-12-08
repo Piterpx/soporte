@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solicitar Soporte Remoto</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 40px auto; padding: 0 16px; color: #1f2937; }
+    label { display: block; margin-top: 14px; font-weight: 600; }
+    input, textarea, button { width: 100%; margin-top: 6px; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 15px; }
+    button { margin-top: 20px; background: #0f172a; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    button:hover { background: #1e293b; }
+    .msg { margin-top: 16px; padding: 12px; border-radius: 8px; display: none; }
+    .ok { background: #dcfce7; color: #166534; }
+    .err { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <h2>Soporte Técnico Remoto</h2>
+  <p>Déjanos tus datos y te enviaremos por correo un enlace temporal (válido 1 hora) para conectar y revisar tu equipo.</p>
+
+  <form id="soporteForm">
+    <label for="email">Tu correo electrónico *</label>
+    <input id="email" name="email" type="email" required placeholder="cliente@ejemplo.com" />
+
+    <label for="motivo">¿Qué le pasa al equipo? (en una frase) *</label>
+    <textarea id="motivo" name="motivo" rows="3" maxlength="300" required placeholder="Ej. Va muy lento al abrir programas o se queda sin espacio."></textarea>
+
+    <label for="usuario">Usuario de Windows (opcional)</label>
+    <input id="usuario" name="usuario" type="text" maxlength="80" placeholder="Si lo sabes, escríbelo aquí" />
+
+    <button type="submit">Solicitar enlace de soporte</button>
+  </form>
+
+  <div id="statusMsg" class="msg"></div>
+
+  <script>
+    const WEBHOOK_URL = "https://soporte-webhook.cloudflare-replica893.workers.dev/evento";
+    const form = document.getElementById("soporteForm");
+    const statusMsg = document.getElementById("statusMsg");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      statusMsg.style.display = "none";
+
+      const payload = {
+        tipo: "solicitud",
+        email: document.getElementById("email").value.trim(),
+        motivo: document.getElementById("motivo").value.trim(),
+        usuario: document.getElementById("usuario").value.trim(),
+        timestamp: new Date().toISOString()
+      };
+
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Error de red");
+        form.reset();
+        statusMsg.className = "msg ok";
+        statusMsg.textContent = "¡Listo! Hemos recibido tu solicitud y te enviaremos el enlace por correo en breve.";
+        statusMsg.style.display = "block";
+      } catch {
+        statusMsg.className = "msg err";
+        statusMsg.textContent = "No se pudo enviar la solicitud ahora mismo. Inténtalo de nuevo en un momento.";
+        statusMsg.style.display = "block";
+      }
+    });
+  </script>
+</body>
+</html>
